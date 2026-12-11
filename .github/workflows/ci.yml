@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Deploys are handled by Workers Builds on every push to main. This workflow
+# only gates correctness, and Renovate merges once it is green.
+jobs:
+  checks:
+    name: Typecheck and bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run typecheck
+
+      - name: Bundle the Worker
+        run: bunx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/dist"
+        env:
+          WRANGLER_SEND_METRICS: 'false'
